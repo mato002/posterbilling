@@ -1,9 +1,29 @@
 @extends('admin.billing.layout')
+@section('title', 'Create Plan')
+@section('page_title', 'Create Plan')
 @section('content')
-<h1>Create Billing Plan</h1>
-<form method="POST" action="{{ route('admin.billing.plans.store') }}">@csrf
-<input name="name" required><br><br><textarea name="description"></textarea><br><br>
-<input type="number" step="0.01" name="price" required><br><br>
-<select name="billing_cycle"><option>monthly</option><option>weekly</option><option>daily</option></select><br><br>
-<input name="currency" value="KES"><br><br><button type="submit">Save</button></form>
+<div class="max-w-2xl rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+    <form method="POST" action="{{ route('admin.billing.plans.store') }}" class="space-y-4">
+        @csrf
+        <label class="block"><span class="text-sm font-semibold text-slate-800">Name</span><input name="name" value="{{ old('name') }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></label>
+        <label class="block"><span class="text-sm font-semibold text-slate-800">Description</span><textarea name="description" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">{{ old('description') }}</textarea></label>
+        <label class="block"><span class="text-sm font-semibold text-slate-800">Price</span><input type="number" step="0.01" name="price" value="{{ old('price') }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></label>
+        <label class="block"><span class="text-sm font-semibold text-slate-800">Billing cycle</span>
+            <select name="billing_cycle" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <option value="monthly" @selected(old('billing_cycle') === 'monthly')>monthly</option>
+                <option value="weekly" @selected(old('billing_cycle') === 'weekly')>weekly</option>
+                <option value="daily" @selected(old('billing_cycle') === 'daily')>daily</option>
+            </select>
+        </label>
+        <label class="block"><span class="text-sm font-semibold text-slate-800">Currency</span><input name="currency" value="{{ old('currency', 'KES') }}" maxlength="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm uppercase"></label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))> Active</label>
+
+        @include('billing.plans._partial-collection', ['plan' => new \App\Models\BillingPlan()])
+
+        <div class="flex gap-3 pt-2">
+            <button type="submit" class="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Save plan</button>
+            <a href="{{ route('admin.billing.plans.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</a>
+        </div>
+    </form>
+</div>
 @endsection

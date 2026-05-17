@@ -4,6 +4,7 @@ use App\Http\Controllers\BillingPaymentCallbackController;
 use App\Http\Controllers\BillingPlanController;
 use App\Http\Controllers\BillingSubscriptionController;
 use App\Http\Controllers\AdminBillingController;
+use App\Http\Controllers\BillingSettingsController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,31 +50,36 @@ Route::prefix('admin/billing')->middleware('auth')->group(function () {
     Route::get('invoices', [AdminBillingController::class, 'invoices'])->name('admin.billing.invoices.index');
     Route::get('invoices/{invoice}', [AdminBillingController::class, 'invoiceShow'])->name('admin.billing.invoices.show');
 
-    Route::get('payments/attempts', [AdminBillingController::class, 'paymentAttempts'])->name('admin.billing.payments.attempts');
-    Route::get('payments/successful', [AdminBillingController::class, 'successfulPayments'])->name('admin.billing.payments.successful');
-    Route::get('payments/failed', [AdminBillingController::class, 'failedPayments'])->name('admin.billing.payments.failed');
-    Route::get('payments/partial', [AdminBillingController::class, 'partialPayments'])->name('admin.billing.payments.partial');
-    Route::get('payments/retry-queue', [AdminBillingController::class, 'retryQueue'])->name('admin.billing.payments.retry_queue');
+    Route::get('payments', [AdminBillingController::class, 'payments'])->name('admin.billing.payments.index');
+    Route::get('payments/attempts', fn () => redirect()->route('admin.billing.payments.index', request()->query()))->name('admin.billing.payments.attempts');
+    Route::get('payments/successful', fn () => redirect()->route('admin.billing.payments.index', array_merge(request()->query(), ['view' => 'successful'])))->name('admin.billing.payments.successful');
+    Route::get('payments/failed', fn () => redirect()->route('admin.billing.payments.index', array_merge(request()->query(), ['view' => 'failed'])))->name('admin.billing.payments.failed');
+    Route::get('payments/partial', fn () => redirect()->route('admin.billing.payments.index', array_merge(request()->query(), ['view' => 'partial'])))->name('admin.billing.payments.partial');
+    Route::get('payments/retry-queue', fn () => redirect()->route('admin.billing.payments.index', array_merge(request()->query(), ['view' => 'retry'])))->name('admin.billing.payments.retry_queue');
 
     Route::get('payment-methods', [AdminBillingController::class, 'paymentMethods'])->name('admin.billing.payment_methods.index');
-    Route::get('mandates', [AdminBillingController::class, 'mandates'])->name('admin.billing.mandates.index');
-    Route::get('payment-methods/expired', [AdminBillingController::class, 'expiredCards'])->name('admin.billing.payment_methods.expired');
+    Route::get('mandates', fn () => redirect()->route('admin.billing.payment_methods.index', array_merge(request()->query(), ['view' => 'mandates'])))->name('admin.billing.mandates.index');
+    Route::get('payment-methods/expired', fn () => redirect()->route('admin.billing.payment_methods.index', array_merge(request()->query(), ['view' => 'expired'])))->name('admin.billing.payment_methods.expired');
 
-    Route::get('collections/due-today', [AdminBillingController::class, 'dueToday'])->name('admin.billing.collections.due_today');
-    Route::get('collections/overdue', [AdminBillingController::class, 'overdue'])->name('admin.billing.collections.overdue');
-    Route::get('collections/suspended', [AdminBillingController::class, 'suspended'])->name('admin.billing.collections.suspended');
-    Route::get('collections/recovered', [AdminBillingController::class, 'recovered'])->name('admin.billing.collections.recovered');
+    Route::get('collections', [AdminBillingController::class, 'collections'])->name('admin.billing.collections.index');
+    Route::get('collections/due-today', fn () => redirect()->route('admin.billing.collections.index', array_merge(request()->query(), ['view' => 'due'])))->name('admin.billing.collections.due_today');
+    Route::get('collections/overdue', fn () => redirect()->route('admin.billing.collections.index', array_merge(request()->query(), ['view' => 'overdue'])))->name('admin.billing.collections.overdue');
+    Route::get('collections/suspended', fn () => redirect()->route('admin.billing.collections.index', array_merge(request()->query(), ['view' => 'suspended'])))->name('admin.billing.collections.suspended');
+    Route::get('collections/recovered', fn () => redirect()->route('admin.billing.collections.index', array_merge(request()->query(), ['view' => 'recovered'])))->name('admin.billing.collections.recovered');
 
-    Route::get('integrations/gateways', [AdminBillingController::class, 'gateways'])->name('admin.billing.integrations.gateways');
-    Route::get('integrations/webhooks', [AdminBillingController::class, 'webhooks'])->name('admin.billing.integrations.webhooks');
-    Route::get('integrations/api-keys', [AdminBillingController::class, 'apiKeys'])->name('admin.billing.integrations.api_keys');
+    Route::get('integrations', [AdminBillingController::class, 'integrations'])->name('admin.billing.integrations.index');
+    Route::get('integrations/gateways', fn () => redirect()->route('admin.billing.integrations.index', request()->query()))->name('admin.billing.integrations.gateways');
+    Route::get('integrations/webhooks', fn () => redirect()->route('admin.billing.integrations.index', array_merge(request()->query(), ['view' => 'webhooks'])))->name('admin.billing.integrations.webhooks');
+    Route::get('integrations/api-keys', fn () => redirect()->route('admin.billing.integrations.index', array_merge(request()->query(), ['view' => 'api_keys'])))->name('admin.billing.integrations.api_keys');
 
-    Route::get('reports/revenue', [AdminBillingController::class, 'revenueReport'])->name('admin.billing.reports.revenue');
-    Route::get('reports/recurring-revenue', [AdminBillingController::class, 'recurringRevenueReport'])->name('admin.billing.reports.recurring_revenue');
-    Route::get('reports/failed-payments', [AdminBillingController::class, 'failedPaymentReport'])->name('admin.billing.reports.failed_payments');
-    Route::get('reports/churn', [AdminBillingController::class, 'churnReport'])->name('admin.billing.reports.churn');
+    Route::get('reports', [AdminBillingController::class, 'reports'])->name('admin.billing.reports.index');
+    Route::get('reports/revenue', fn () => redirect()->route('admin.billing.reports.index', request()->query()))->name('admin.billing.reports.revenue');
+    Route::get('reports/recurring-revenue', fn () => redirect()->route('admin.billing.reports.index', array_merge(request()->query(), ['view' => 'recurring'])))->name('admin.billing.reports.recurring_revenue');
+    Route::get('reports/failed-payments', fn () => redirect()->route('admin.billing.reports.index', array_merge(request()->query(), ['view' => 'failed'])))->name('admin.billing.reports.failed_payments');
+    Route::get('reports/churn', fn () => redirect()->route('admin.billing.reports.index', array_merge(request()->query(), ['view' => 'churn'])))->name('admin.billing.reports.churn');
 
-    Route::get('settings', [AdminBillingController::class, 'settings'])->name('admin.billing.settings');
+    Route::get('settings', [BillingSettingsController::class, 'edit'])->name('admin.billing.settings');
+    Route::put('settings', [BillingSettingsController::class, 'update'])->name('admin.billing.settings.update');
     Route::post('actions/run', [AdminBillingController::class, 'action'])->name('admin.billing.actions.run');
 
 });

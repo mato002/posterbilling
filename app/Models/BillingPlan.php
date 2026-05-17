@@ -19,7 +19,23 @@ class BillingPlan extends Model
         'billing_cycle',
         'currency',
         'is_active',
+        'use_custom_partial_collection',
+        'minimum_partial_amount',
+        'fallback_percentages',
+        'fallback_fixed_amounts',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'is_active' => 'boolean',
+            'use_custom_partial_collection' => 'boolean',
+            'minimum_partial_amount' => 'decimal:2',
+            'fallback_percentages' => 'array',
+            'fallback_fixed_amounts' => 'array',
+        ];
+    }
 
     public function subscriptions(): HasMany
     {

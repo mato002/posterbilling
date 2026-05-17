@@ -14,24 +14,26 @@ class DemoCardGateway implements CardPaymentGatewayInterface
     public function initializeCardVerification(BillingSubscription $subscription, array $payload): array
     {
         $mode = $payload['demo_mode'] ?? 'success';
+        $reference = 'demo-verif-'.Str::uuid();
 
         return [
-            'successful' => $mode !== 'failed_verification',
-            'provider_reference' => 'demo-verif-'.Str::uuid(),
+            'successful' => false,
+            'provider_reference' => $reference,
             'provider_customer_token' => 'demo-customer-'.$subscription->id,
             'provider_card_token' => 'demo-card-'.$subscription->id,
             'card_brand' => 'VISA',
             'card_last_four' => '4242',
             'card_exp_month' => '12',
             'card_exp_year' => '2030',
-            'response_code' => $mode === 'failed_verification' ? 'VERIFICATION_FAILED' : 'VERIFIED',
-            'failure_reason' => $mode === 'failed_verification' ? 'verification_declined' : '',
-            'raw_response' => ['mode' => $mode],
+            'response_code' => $mode === 'failed_verification' ? 'VERIFICATION_FAILED' : 'PENDING_REDIRECT',
+            'failure_reason' => '',
+            'raw_response' => ['mode' => $mode, 'reference' => $reference],
             'redirect_url' => route('billing.payment.callback', [
                 'subscription_id' => $subscription->id,
                 'status' => $mode === 'failed_verification' ? 'failed' : 'successful',
-                'provider_reference' => 'demo-verif-cb-'.$subscription->id,
+                'provider_reference' => $reference,
             ]),
+            'pending_redirect' => true,
         ];
     }
 

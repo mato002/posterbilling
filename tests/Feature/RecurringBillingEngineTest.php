@@ -26,12 +26,14 @@ class RecurringBillingEngineTest extends TestCase
             'customer_name' => 'Jane Doe',
             'customer_phone' => '0700000000',
             'customer_email' => 'jane@example.com',
-            'service_address' => 'Nairobi',
+            'address_line_1' => '123 Test Street',
+            'city' => 'Nairobi',
+            'postal_code' => '00100',
             'billable_type' => 'App\\Models\\Order',
             'billable_id' => 44,
             'accept_mandate' => 1,
-            'card_number' => '4111111111111111',
-            'cvv' => '123',
+            'demo_mode' => 'success',
+            'demo_charge_mode' => 'success',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('billing_subscriptions', [
@@ -39,6 +41,7 @@ class RecurringBillingEngineTest extends TestCase
             'billable_type' => 'App\\Models\\Order',
             'billable_id' => 44,
             'status' => 'pending_verification',
+            'service_address' => "123 Test Street\nNairobi, 00100",
         ]);
     }
 }

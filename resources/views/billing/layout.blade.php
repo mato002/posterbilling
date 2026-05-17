@@ -1,63 +1,61 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Recurring Billing Engine</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('page_title', 'Checkout') · {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <style>
-        body { margin: 0; font-family: Arial, sans-serif; background: #f5f7fb; color: #0f172a; }
-        .topbar { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
-        .brand { font-weight: 700; font-size: 18px; color: #0f172a; }
-        .nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        .nav a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
-        .nav a:hover { text-decoration: underline; }
-        .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 58px); }
-        .sidebar { background: #111827; color: #e5e7eb; padding: 20px 14px; }
-        .sidebar h3 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; color: #9ca3af; letter-spacing: 0.06em; }
-        .sidebar a { display: block; color: #e5e7eb; text-decoration: none; padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; }
-        .sidebar a:hover { background: #1f2937; }
-        .main-area { padding: 20px; }
-        .content { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; min-height: 70vh; }
-        .footer { margin-top: 14px; color: #6b7280; font-size: 13px; text-align: center; }
-    </style>
 </head>
-<body>
+<body class="min-h-screen bg-[#f4f6f9] text-slate-900 antialiased">
     @php($isAdmin = request()->routeIs('admin.billing.*'))
-    <header class="topbar">
-        <div class="brand">Recurring Billing Engine</div>
-        <nav class="nav">
-            <a href="{{ route('billing.subscribe') }}">Subscribe</a>
-            <a href="{{ route('admin.billing.dashboard') }}">Admin</a>
-        </nav>
+    <header class="border-b border-slate-200/80 bg-white">
+        <div class="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+            <a href="{{ route('billing.subscribe') }}" class="group flex items-center gap-2.5 no-underline">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-slate-800 to-slate-950 text-sm font-bold tracking-tight text-white shadow-sm ring-1 ring-slate-700/30">
+                    {{ \Illuminate\Support\Str::substr((string) config('app.name'), 0, 1) }}
+                </span>
+                <span class="text-[15px] font-semibold tracking-tight text-slate-900 group-hover:text-slate-700">{{ config('app.name') }}</span>
+            </a>
+            <nav class="flex flex-wrap items-center gap-6 text-[13px] font-semibold">
+                <a href="{{ route('billing.subscribe') }}" class="text-slate-600 transition hover:text-slate-900">Subscribe</a>
+                @auth
+                    <a href="{{ route('admin.billing.dashboard') }}" class="text-slate-600 transition hover:text-slate-900">Admin</a>
+                @else
+                    <a href="{{ route('login') }}" class="text-slate-600 transition hover:text-slate-900">Staff Login</a>
+                @endauth
+            </nav>
+        </div>
     </header>
+
     @if($isAdmin)
-        <div class="layout">
-            <aside class="sidebar">
-                <h3>Billing Admin</h3>
-                <a href="{{ route('admin.billing.dashboard') }}">Dashboard</a>
-                <a href="{{ route('admin.billing.plans.index') }}">Plans</a>
-                <a href="{{ route('admin.billing.subscriptions.index') }}">Subscriptions</a>
-                <a href="{{ route('admin.billing.invoices.index') }}">Invoices</a>
-                <a href="{{ route('admin.billing.payments.attempts') }}">Payment Attempts</a>
-                <a href="{{ route('admin.billing.payments.failed') }}">Failed Payments</a>
-                <a href="{{ route('admin.billing.payments.partial') }}">Partially Paid</a>
-                <a href="{{ route('admin.billing.collections.suspended') }}">Suspended Services</a>
+        <div class="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-6xl flex-col md:grid md:grid-cols-[220px_1fr] md:gap-0">
+            <aside class="border-b border-slate-200 bg-slate-900 px-3 py-4 text-slate-200 md:border-b-0 md:border-r md:border-slate-200">
+                <p class="mb-3 px-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Billing admin</p>
+                <nav class="flex flex-row flex-wrap gap-1 md:flex-col">
+                    <a href="{{ route('admin.billing.dashboard') }}" class="rounded-lg px-3 py-2 text-sm hover:bg-slate-800">Dashboard</a>
+                    <a href="{{ route('admin.billing.plans.index') }}" class="rounded-lg px-3 py-2 text-sm hover:bg-slate-800">Plans</a>
+                    <a href="{{ route('admin.billing.subscriptions.index') }}" class="rounded-lg px-3 py-2 text-sm hover:bg-slate-800">Subscriptions</a>
+                    <a href="{{ route('admin.billing.invoices.index') }}" class="rounded-lg px-3 py-2 text-sm hover:bg-slate-800">Invoices</a>
+                    <a href="{{ route('admin.billing.payments.index') }}" class="rounded-lg px-3 py-2 text-sm hover:bg-slate-800">Payments</a>
+                </nav>
             </aside>
-            <section class="main-area">
-                <main class="content">
+            <div class="min-w-0 flex-1 px-4 py-6 sm:px-6">
+                <main class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     @yield('content')
                 </main>
-                <footer class="footer">Recurring Billing Admin Footer</footer>
-            </section>
+                <p class="mt-6 text-center text-xs text-slate-500">Recurring billing admin</p>
+            </div>
         </div>
     @else
-        <section class="main-area">
-            <main class="content">
+        <div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:py-12">
+            <main class="w-full">
                 @yield('content')
             </main>
-            <footer class="footer">Recurring Billing Footer</footer>
-        </section>
+            <p class="mt-10 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">© {{ date('Y') }} {{ config('app.name') }}</p>
+        </div>
     @endif
+
+    @stack('scripts')
 </body>
 </html>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BillingInvoice;
 use App\Models\BillingPaymentAttempt;
+use App\Models\BillingSetting;
 use App\Models\BillingSubscription;
 use App\Notifications\PartialPaymentReceivedNotification;
 use App\Notifications\PaymentFailedNotification;
@@ -88,7 +89,14 @@ class RecurringBillingService
             Notification::route('mail', $subscription->customer_email)->notify(new PaymentFailedNotification($subscription, $invoice, $full['failure_reason'] ?? 'charge_failed'));
             return ['full_success' => false, 'partial_success' => false, 'failed' => true];
         }
-        foreach ($this->fallbackAmounts((float) $invoice->balance) as $amount) {
+        $settings = BillingSetting::current();
+        if (! $settings->partialBillingEnabled($subscription->plan)) {
+            $invoice->update(['status' => $invoice->amount_paid > 0 ? 'partially_paid' : 'failed']);
+            $subscription->update(['status' => 'past_due']);
+            Notification::route('mail', $subscription->customer_email)->notify(new PaymentFailedNotification($subscription, $invoice, 'insufficient_funds'));
+            return ['full_success' => false, 'partial_success' => false, 'failed' => true];
+        }
+        foreach ($settings->computeFallbackAmounts((float) $invoice->balance, $subscription->plan) as $amount) {
             $partial = $this->chargeAttempt($subscription, $invoice, $amount, 'partial_charge');
             if ($partial['successful']) {
                 $this->applySuccessful($subscription, $invoice, $amount, true);
@@ -156,36 +164,17 @@ class RecurringBillingService
         };
         return BillingInvoice::firstOrCreate(
             ['billing_subscription_id' => $subscription->id, 'billing_period_start' => $start->toDateString(), 'billing_period_end' => $end->toDateString()],
-            ['invoice_number' => 'INV-'.strtoupper(Str::random(10)), 'amount_due' => $subscription->plan->price, 'amount_paid' => 0, 'balance' => $subscription->plan->price, 'currency' => config('billing.currency', 'KES'), 'status' => 'unpaid', 'due_at' => now()]
+            ['invoice_number' => 'INV-'.strtoupper(Str::random(10)), 'amount_due' => $subscription->plan->price, 'amount_paid' => 0, 'balance' => $subscription->plan->price, 'currency' => BillingSetting::current()->currency ?? config('billing.currency', 'KES'), 'status' => 'unpaid', 'due_at' => now()]
         );
-    }
-
-    private function fallbackAmounts(float $balance): array
-    {
-        $minimum = (float) config('billing.minimum_partial_amount', 50);
-        $amounts = [];
-        foreach ((array) config('billing.fallback_percentages', [100, 75, 50, 25]) as $p) {
-            $c = round(($p / 100) * $balance, 2);
-            if ($c >= $minimum && $c <= $balance) {
-                $amounts[] = $c;
-            }
-        }
-        foreach ((array) config('billing.fallback_fixed_amounts', [500, 200, 100, 50]) as $f) {
-            $c = (float) $f;
-            if ($c >= $minimum && $c <= $balance) {
-                $amounts[] = $c;
-            }
-        }
-        $amounts = array_values(array_unique($amounts));
-        rsort($amounts);
-        return $amounts;
     }
 
     private function canAttemptToday(BillingSubscription $subscription): bool
     {
+        $max = (int) BillingSetting::current()->max_daily_attempts_per_subscription;
+
         return BillingPaymentAttempt::where('billing_subscription_id', $subscription->id)
             ->whereDate('attempted_at', now()->toDateString())
-            ->count() < (int) config('billing.max_daily_attempts_per_subscription', 5);
+            ->count() < $max;
     }
 
     private function evaluateSuspension(BillingSubscription $subscription, BillingInvoice $invoice): void
@@ -193,7 +182,7 @@ class RecurringBillingService
         if ($invoice->status === 'paid') {
             return;
         }
-        if ($invoice->due_at->diffInDays(now()) >= (int) config('billing.suspend_after_days_past_due', 7)) {
+        if ($invoice->due_at->diffInDays(now()) >= (int) BillingSetting::current()->suspend_after_days_past_due) {
             $subscription->update(['status' => 'suspended']);
             Notification::route('mail', $subscription->customer_email)->notify(new SubscriptionSuspendedNotification($subscription, $invoice));
         }

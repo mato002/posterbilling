@@ -94,6 +94,6 @@ class BillingSubscription extends Model
             return true;
         }
 
-        return $invoice->status === 'partially_paid' && (bool) config('billing.allow_service_on_partial_payment', false);
+        return $invoice->status === 'partially_paid' && (bool) BillingSetting::current()->allow_service_on_partial_payment;
     }
 }

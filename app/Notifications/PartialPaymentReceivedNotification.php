@@ -21,7 +21,7 @@ class PartialPaymentReceivedNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'log'];
+        return ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage

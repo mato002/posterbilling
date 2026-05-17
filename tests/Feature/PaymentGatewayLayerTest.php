@@ -49,21 +49,26 @@ class PaymentGatewayLayerTest extends TestCase
 
         $this->view('billing.subscriptions.create', [
             'plans' => $plans,
+            'plansJson' => [],
             'gatewayMode' => 'demo',
             'activeGateway' => 'demo',
-            'verificationMethod' => 'zero_auth',
-        ])->assertSee('DEMO SIMULATION MODE')
-            ->assertSee('Demo verification mode')
-            ->assertSee('Demo charge mode');
+            'termsUrl' => null,
+            'prefillBillableType' => null,
+            'prefillBillableId' => null,
+        ])->assertSee('Test mode')
+            ->assertSee('Simulation options');
 
         $this->view('billing.subscriptions.create', [
             'plans' => $plans,
+            'plansJson' => [],
             'gatewayMode' => 'real',
             'activeGateway' => 'stripe',
-            'verificationMethod' => 'small_auth',
-        ])->assertSee('REAL GATEWAY MODE')
-            ->assertDontSee('Demo verification mode')
-            ->assertDontSee('Demo charge mode');
+            'termsUrl' => 'https://example.com/terms',
+            'prefillBillableType' => null,
+            'prefillBillableId' => null,
+        ])->assertDontSee('Test mode')
+            ->assertDontSee('Simulation options')
+            ->assertSee('Secure checkout');
     }
 
     public function test_webhook_rejects_unsigned_request_in_real_mode(): void

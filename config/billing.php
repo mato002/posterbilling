@@ -16,6 +16,9 @@ return [
     'auto_void_authorization' => (bool) env('BILLING_AUTO_VOID_AUTHORIZATION', true),
     'require_3ds' => (bool) env('BILLING_REQUIRE_3DS', true),
 
+    /** Public subscribe page: link for "recurring billing terms" (mandate). */
+    'terms_url' => env('BILLING_TERMS_URL'),
+
     'webhook' => [
         'require_signature_in_real_mode' => true,
     ],
@@ -30,6 +33,12 @@ return [
             'public_key' => env('PAYSTACK_PUBLIC_KEY'),
             'secret_key' => env('PAYSTACK_SECRET_KEY'),
             'webhook_secret' => env('PAYSTACK_WEBHOOK_SECRET'),
+            /** Minimum amount in Paystack subunits for the verification initialize call (e.g. 100 = ₦1.00 in kobo). */
+            'minimum_verification_subunits' => (int) env('PAYSTACK_MIN_VERIFICATION_SUBUNITS', 100),
+            /** Optional comma-separated IPs; empty = do not enforce (Paystack publishes ranges — configure in firewall when possible). */
+            'webhook_allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('PAYSTACK_WEBHOOK_ALLOWED_IPS', ''))))),
+            'cacert_path' => env('BILLING_CACERT_PATH'),
+            'verify_ssl' => filter_var(env('BILLING_HTTP_VERIFY_SSL', true), FILTER_VALIDATE_BOOLEAN),
         ],
         'pesapal' => [
             'consumer_key' => env('PESAPAL_CONSUMER_KEY'),

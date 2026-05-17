@@ -12,6 +12,7 @@ use App\Services\Payments\Contracts\CardPaymentGatewayInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 
 class RecurringSubscriptionService
 {
@@ -58,13 +59,15 @@ class RecurringSubscriptionService
 
             $safePayload = collect($data)->except(['card_number', 'pan', 'cvv', 'cvc'])->all();
             $verification = $this->gateway->initializeCardVerification($subscription, $safePayload);
+            $isAsyncRedirect = filled($verification['redirect_url'] ?? null) && ! ($verification['successful'] ?? false);
+            $attemptStatus = $isAsyncRedirect ? 'pending' : (($verification['successful'] ?? false) ? 'successful' : 'failed');
             BillingPaymentAttempt::create([
                 'billing_subscription_id' => $subscription->id,
                 'attempt_type' => 'initial_verification',
                 'attempted_amount' => 0,
                 'successful_amount' => 0,
                 'currency' => config('billing.currency', 'KES'),
-                'status' => $verification['successful'] ? 'successful' : 'failed',
+                'status' => $attemptStatus,
                 'provider_name' => $gatewayName,
                 'provider_reference' => $verification['provider_reference'] ?? null,
                 'provider_response_code' => $verification['response_code'] ?? null,
@@ -72,6 +75,11 @@ class RecurringSubscriptionService
                 'attempted_at' => now(),
                 'raw_response' => $this->sanitizeResponse($verification['raw_response'] ?? []),
             ]);
+
+            if ($gatewayMode === 'real' && ! filled($verification['redirect_url'] ?? null) && ! ($verification['successful'] ?? false)) {
+                $msg = (string) ($verification['failure_reason'] ?: data_get($verification['raw_response'] ?? [], 'message', 'Secure payment could not be started.'));
+                throw new RuntimeException($msg);
+            }
 
             return compact('subscription', 'verification');
         });
@@ -81,10 +89,23 @@ class RecurringSubscriptionService
     {
         return DB::transaction(function () use ($payload) {
             $subscription = BillingSubscription::lockForUpdate()->findOrFail($payload['subscription_id']);
-            $providerReference = (string) ($payload['provider_reference'] ?? '');
-            if ($providerReference !== '' && BillingPaymentAttempt::where('provider_reference', $providerReference)->exists()) {
+
+            if ($subscription->status === 'active' && $subscription->card_verified_at) {
                 return $subscription;
             }
+
+            $incomingRef = (string) ($payload['reference'] ?? $payload['provider_reference'] ?? '');
+            if ($incomingRef === '' && ! empty($payload['paystack_charge'])) {
+                $incomingRef = (string) (((array) $payload['paystack_charge'])['reference'] ?? '');
+            }
+            if ($incomingRef !== '' && BillingPaymentAttempt::where('billing_subscription_id', $subscription->id)
+                ->where('provider_reference', $incomingRef)
+                ->where('attempt_type', 'initial_verification')
+                ->where('status', 'successful')
+                ->exists()) {
+                return $subscription;
+            }
+
             $result = $this->gateway->handleVerificationCallback($payload);
             $mode = (string) config('billing.gateway_mode', 'demo');
             if ($mode === 'real' && $result['successful'] && (blank($result['provider_customer_token'] ?? null) || blank($result['provider_card_token'] ?? null))) {
@@ -92,20 +113,50 @@ class RecurringSubscriptionService
                 $result['failure_reason'] = 'missing_token_fields';
             }
 
-            BillingPaymentAttempt::create([
-                'billing_subscription_id' => $subscription->id,
-                'attempt_type' => 'initial_verification',
-                'attempted_amount' => 0,
-                'successful_amount' => 0,
-                'currency' => config('billing.currency', 'KES'),
-                'status' => $result['successful'] ? 'successful' : 'failed',
-                'provider_name' => config('billing.active_gateway', 'demo'),
-                'provider_reference' => $result['provider_reference'] ?? $providerReference,
-                'provider_response_code' => $result['response_code'] ?? null,
-                'failure_reason' => $result['failure_reason'] ?: null,
-                'attempted_at' => now(),
-                'raw_response' => $this->sanitizeResponse($result['raw_response'] ?? []),
-            ]);
+            $reference = (string) ($result['provider_reference'] ?? $incomingRef);
+
+            $pending = $reference !== ''
+                ? BillingPaymentAttempt::where('billing_subscription_id', $subscription->id)
+                    ->where('provider_reference', $reference)
+                    ->where('attempt_type', 'initial_verification')
+                    ->where('status', 'pending')
+                    ->first()
+                : null;
+
+            if ($pending) {
+                if ($result['successful']) {
+                    $pending->update([
+                        'status' => 'successful',
+                        'provider_name' => config('billing.active_gateway', 'demo'),
+                        'provider_response_code' => $result['response_code'] ?? null,
+                        'failure_reason' => null,
+                        'raw_response' => $this->sanitizeResponse($result['raw_response'] ?? []),
+                    ]);
+                } else {
+                    $pending->update([
+                        'status' => 'failed',
+                        'provider_name' => config('billing.active_gateway', 'demo'),
+                        'provider_response_code' => $result['response_code'] ?? null,
+                        'failure_reason' => $result['failure_reason'] ?: null,
+                        'raw_response' => $this->sanitizeResponse($result['raw_response'] ?? []),
+                    ]);
+                }
+            } else {
+                BillingPaymentAttempt::create([
+                    'billing_subscription_id' => $subscription->id,
+                    'attempt_type' => 'initial_verification',
+                    'attempted_amount' => 0,
+                    'successful_amount' => 0,
+                    'currency' => config('billing.currency', 'KES'),
+                    'status' => $result['successful'] ? 'successful' : 'failed',
+                    'provider_name' => config('billing.active_gateway', 'demo'),
+                    'provider_reference' => $reference !== '' ? $reference : null,
+                    'provider_response_code' => $result['response_code'] ?? null,
+                    'failure_reason' => $result['failure_reason'] ?: null,
+                    'attempted_at' => now(),
+                    'raw_response' => $this->sanitizeResponse($result['raw_response'] ?? []),
+                ]);
+            }
 
             $subscription->fill([
                 'provider_name' => config('billing.active_gateway', 'demo'),
@@ -121,12 +172,19 @@ class RecurringSubscriptionService
                 $subscription->status = 'active';
                 $subscription->card_verified_at = now();
                 $subscription->starts_at = $subscription->starts_at ?? now();
-                $subscription->next_billing_at = $this->calculateNextBillingDate($subscription, now());
+                $subscription->next_billing_at = $this->calculateNextBillingDate($subscription->loadMissing('plan'), now());
                 $subscription->metadata = array_merge((array) $subscription->metadata, [
-                    'last_provider_reference' => $result['provider_reference'] ?? $providerReference,
+                    'last_provider_reference' => $reference,
                 ]);
-                Notification::route('mail', $subscription->customer_email)->notify(new CardVerificationSuccessfulNotification($subscription));
                 $subscription->save();
+
+                if ($subscription->mandate) {
+                    $subscription->mandate->update([
+                        'provider_authorization_code' => $result['provider_card_token'] ?? null,
+                    ]);
+                }
+
+                Notification::route('mail', $subscription->customer_email)->notify(new CardVerificationSuccessfulNotification($subscription));
                 $this->billingService->billSubscription($subscription->fresh(), true);
             } else {
                 $subscription->status = 'pending_verification';

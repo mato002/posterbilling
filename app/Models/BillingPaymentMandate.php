@@ -17,6 +17,7 @@ class BillingPaymentMandate extends Model
         'customer_email',
         'customer_phone',
         'mandate_text',
+        'provider_authorization_code',
         'accepted_at',
         'ip_address',
         'user_agent',
@@ -24,7 +25,10 @@ class BillingPaymentMandate extends Model
 
     protected function casts(): array
     {
-        return ['accepted_at' => 'datetime'];
+        return [
+            'accepted_at' => 'datetime',
+            'provider_authorization_code' => 'encrypted',
+        ];
     }
 
     public function subscription(): BelongsTo
